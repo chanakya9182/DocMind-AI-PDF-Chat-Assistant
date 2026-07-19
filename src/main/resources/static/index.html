@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="AetherPDF - A premium PDF Chat Assistant powered by Google Gemini and Spring Boot. Upload PDFs, extract content, and interact using natural language.">
+    <title>AetherPDF | AI Document Assistant</title>
+    <!-- Google Fonts: Outfit (headings) and Inter (body) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome for Premium Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Main Style Sheet -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar Navigation and Settings -->
+        <aside class="sidebar" aria-label="Control Panel">
+            <div class="logo-area">
+                <div class="logo-icon">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                </div>
+                <h1>Aether<span>PDF</span></h1>
+            </div>
+
+            <!-- API Configuration Section -->
+            <section class="sidebar-section" id="sec-settings" aria-labelledby="settings-heading">
+                <h2 id="settings-heading"><i class="fa-solid fa-key"></i> Settings</h2>
+                
+                <div class="form-group">
+                    <label for="api-key-input">Gemini API Key</label>
+                    <div class="input-with-icon">
+                        <i class="fa-solid fa-lock"></i>
+                        <input type="password" id="api-key-input" placeholder="Paste your API key here..." autocomplete="off">
+                        <button type="button" id="toggle-key-visibility" class="icon-btn" aria-label="Toggle API Key visibility">
+                            <i class="fa-regular fa-eye-slash"></i>
+                        </button>
+                    </div>
+                    <span class="help-text">Overrides the server's GEMINI_API_KEY environment variable.</span>
+                </div>
+            </section>
+
+            <!-- Chunking Configuration Section -->
+            <section class="sidebar-section" id="sec-chunking" aria-labelledby="chunking-heading">
+                <h2 id="chunking-heading"><i class="fa-solid fa-sliders"></i> Chunk Settings</h2>
+                
+                <div class="form-group">
+                    <div class="range-labels">
+                        <label for="chunk-size-input">Chunk Size</label>
+                        <span id="chunk-size-val">800 chars</span>
+                    </div>
+                    <input type="range" id="chunk-size-input" min="200" max="3000" step="50" value="800">
+                </div>
+
+                <div class="form-group">
+                    <div class="range-labels">
+                        <label for="chunk-overlap-input">Chunk Overlap</label>
+                        <span id="chunk-overlap-val">100 chars</span>
+                    </div>
+                    <input type="range" id="chunk-overlap-input" min="0" max="800" step="10" value="100">
+                </div>
+            </section>
+
+            <!-- Document Upload Section -->
+            <section class="sidebar-section" id="sec-upload" aria-labelledby="upload-heading">
+                <h2 id="upload-heading"><i class="fa-solid fa-cloud-arrow-up"></i> Upload Document</h2>
+                
+                <div id="drop-zone" class="drop-zone">
+                    <i class="fa-regular fa-file-pdf upload-icon"></i>
+                    <p>Drag & drop PDF here or <span class="browse-link">browse</span></p>
+                    <input type="file" id="file-input" accept=".pdf" style="display: none;">
+                </div>
+
+                <div id="upload-progress-container" class="upload-progress-container hidden">
+                    <div class="progress-info">
+                        <span id="upload-filename">document.pdf</span>
+                        <span id="upload-percent">0%</span>
+                    </div>
+                    <div class="progress-bar-bg">
+                        <div id="upload-progress-bar" class="progress-bar-fill"></div>
+                    </div>
+                    <span id="upload-status" class="upload-status-text">Uploading...</span>
+                </div>
+            </section>
+
+            <!-- Document List Section -->
+            <section class="sidebar-section list-section" id="sec-documents" aria-labelledby="docs-heading">
+                <div class="section-header">
+                    <h2 id="docs-heading"><i class="fa-solid fa-folder-open"></i> Documents</h2>
+                    <button id="clear-all-docs-btn" class="text-btn danger hidden" title="Delete all uploaded documents">Clear All</button>
+                </div>
+                
+                <div id="document-list" class="document-list">
+                    <div class="empty-list-msg">No documents loaded yet.</div>
+                </div>
+            </section>
+        </aside>
+
+        <!-- Main Workspace -->
+        <main class="main-content">
+            <!-- Active Document Header -->
+            <header class="chat-header">
+                <div class="active-doc-info">
+                    <i class="fa-solid fa-message-chat"></i>
+                    <span class="active-label">Chat Target:</span>
+                    <select id="doc-select" aria-label="Select target document for chat">
+                        <option value="all">Search Across All Documents</option>
+                    </select>
+                </div>
+                <div class="header-actions">
+                    <button id="clear-chat-btn" class="action-btn" title="Clear current conversation">
+                        <i class="fa-solid fa-trash-can"></i> Clear Chat
+                    </button>
+                </div>
+            </header>
+
+            <!-- Chat Message Thread -->
+            <section class="chat-thread" id="chat-thread" aria-label="Conversation Thread">
+                <!-- Welcome / Empty State Screen -->
+                <div class="welcome-screen" id="welcome-screen">
+                    <div class="welcome-badge">
+                        <i class="fa-solid fa-sparkles"></i> Powered by Gemini RAG
+                    </div>
+                    <h2>Welcome to AetherPDF</h2>
+                    <p>Analyze contracts, review resumes, extract key information, or ask questions about your documents in natural language.</p>
+                    
+                    <div class="steps-grid">
+                        <div class="step-card">
+                            <div class="step-num">1</div>
+                            <h3>Upload a PDF</h3>
+                            <p>Drop a PDF into the sidebar. Configurable chunk sizes allow parsing tune-ups.</p>
+                        </div>
+                        <div class="step-card">
+                            <div class="step-num">2</div>
+                            <h3>Embed Context</h3>
+                            <p>LangChain generates dense vectors using Gemini Embeddings and saves them in-memory.</p>
+                        </div>
+                        <div class="step-card">
+                            <div class="step-num">3</div>
+                            <h3>Ask Away</h3>
+                            <p>Query your document. Expand response sources to see exact matches and similarity scores.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Input Controls -->
+            <footer class="chat-input-bar">
+                <div class="input-wrapper">
+                    <textarea id="chat-input" placeholder="Ask a question about the uploaded document(s)..." rows="1" disabled></textarea>
+                    <button id="send-btn" class="send-btn" aria-label="Send Message" disabled>
+                        <i class="fa-solid fa-arrow-up"></i>
+                    </button>
+                </div>
+                <div class="input-footer-text">
+                    AetherPDF can make mistakes. Please verify source chunks for critical information.
+                </div>
+            </footer>
+        </main>
+    </div>
+
+    <!-- Notification Toast -->
+    <div id="toast" class="toast hidden" role="alert" aria-live="assertive"></div>
+
+    <!-- Markdown Parser Script -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <!-- Core Application Logic -->
+    <script src="app.js"></script>
+</body>
+</html>
